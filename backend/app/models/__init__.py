@@ -8,7 +8,9 @@ from app.models.article_observation import ArticleObservation
 from app.models.duplicate_candidate import DuplicateCandidate
 from app.models.research_task import ResearchTask
 from app.models.report_template import ReportTemplate
+from app.models.report_template_version import ReportTemplateVersion
 from app.models.report import Report
+from app.models.report_document_revision import ReportDocumentRevision
 from app.models.generation_attempt import GenerationAttempt
 from app.models.outbox_event import OutboxEvent
 from app.models.audit_log import AuditLog
@@ -25,7 +27,9 @@ __all__ = [
     "DuplicateCandidate",
     "ResearchTask",
     "ReportTemplate",
+    "ReportTemplateVersion",
     "Report",
+    "ReportDocumentRevision",
     "GenerationAttempt",
     "OutboxEvent",
     "AuditLog",

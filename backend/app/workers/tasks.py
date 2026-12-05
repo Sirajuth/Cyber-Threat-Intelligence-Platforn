@@ -98,6 +98,7 @@ async def _dispatch_outbox_event(event: OutboxEvent) -> None:
         "collection.run": _enqueue_collection_run,
         "article.process": _enqueue_article_process,
         "advisory.sync": _enqueue_advisory_sync,
+        "report.generate": _enqueue_report_generate,
     }
     handler = handlers.get(event.event_type)
     if handler is None:
@@ -153,6 +154,42 @@ def _enqueue_advisory_sync(payload: dict[str, Any]) -> None:
         return
     else:
         sync_cisa_kev_task.apply_async(args=[run_id])
+
+
+def _enqueue_report_generate(payload: dict[str, Any]) -> None:
+    """Enqueue report DOCX rendering from a persisted outbox event (§10).
+
+    report_id (business identity) is passed; the Celery task ID is never the
+    business identity. Safe under repeated delivery: render_report() reuses a
+    completed document revision.
+    """
+    report_id = payload.get("report_id")
+    if not report_id:
+        return
+    generate_report_task.apply_async(args=[report_id])
+
+
+@celery_app.task(name="app.workers.tasks.generate_report", bind=True, max_retries=0)
+def generate_report_task(self, report_id: str) -> dict[str, Any]:
+    """Render a report DOCX from validated research data (Milestone 6, §4).
+
+    Dispatched by the API via the transactional outbox. Idempotent: a completed
+    document revision is returned unchanged; failed renders can be retried.
+    """
+    from app.services.reports.generator import render_report
+    from app.db.session import get_session_factory
+
+    async def _run() -> dict[str, Any]:
+        factory = get_session_factory()
+        async with factory() as session:
+            return await render_report(session, report_id=report_id)
+
+    loop = _get_worker_loop()
+    try:
+        return loop.run_until_complete(_run())
+    except Exception as exc:  # noqa: BLE001
+        logger.error("report_generation_error", report_id=report_id, error=str(exc))
+        return {"report_id": report_id, "status": "error", "error": str(exc)}
 
 
 @celery_app.task(name="app.workers.tasks.process_article", bind=True, max_retries=0)

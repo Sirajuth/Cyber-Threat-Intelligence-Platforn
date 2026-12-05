@@ -279,3 +279,74 @@ SSRF-validated (https, no private/loopback hosts); violations return 422. Invali
 See [RESEARCH.md](RESEARCH.md) and [AI_PROVIDERS.md](AI_PROVIDERS.md) for the
 research identity model, synthesis schema, source-priority rules, credential
 handling, and prompt-injection defenses.
+
+## Reports & DOCX Generation — Milestone 6 (§37)
+
+All under `/api/v1`. Generation is **asynchronous**: the request persists the
+report and its transactional outbox event atomically and returns 202; the outbox
+dispatcher enqueues the Celery worker, which renders, validates, and finalizes the
+DOCX atomically. Errors are sanitized (no stack traces, absolute paths, or
+secrets).
+
+### Reports
+| Method | Path | Description |
+|---|---|---|
+| GET | `/reports` | List reports (pagination; filters: `status`, `approval_status`) |
+| POST | `/reports` | Create a report record (legacy Foundation path) |
+| POST | `/reports/generate` | Queue async DOCX generation (202) |
+| GET | `/reports/{id}` | Get a report |
+| GET | `/reports/{id}/preview` | Preview metadata (no file bytes) |
+| GET | `/reports/{id}/revisions` | Immutable document revision history |
+| POST | `/reports/{id}/retry` | Retry a failed generation |
+| GET | `/reports/{id}/download` | Stream the completed DOCX |
+
+`POST /reports/generate` body:
+
+```json
+{
+  "template_id": "uuid",
+  "report_type": "daily_cti_brief",
+  "title": "optional; defaults to template name",
+  "language": "en | id",
+  "research_task_id": "uuid or null",
+  "refresh": false,
+  "classification_marking": "INTERNAL USE ONLY",
+  "handling_instructions": "optional"
+}
+```
+
+Idempotency: an identical pending/processing/completed request returns the
+existing report; a failed request can be retried; `refresh: true` creates a new
+immutable document revision. A changed template version or research revision
+produces a new generation identity.
+
+Report responses include `human_document_id`, `generation_identity`,
+`template_version`, `classification_marking`, `handling_instructions`,
+`publication_state`, and file metadata. Downloads return
+`application/vnd.openxmlformats-officedocument.wordprocessingml.document` with a
+sanitized `Content-Disposition`; only completed reports are downloadable (409
+otherwise).
+
+### Report templates
+| Method | Path | Description |
+|---|---|---|
+| GET | `/report-templates` | List templates (filters: `report_type`, `language`) |
+| POST | `/report-templates` | Create a template |
+| GET | `/report-templates/{id}` | Get a template |
+| GET | `/report-templates/{id}/versions` | Immutable version history |
+| POST | `/report-templates/{id}/validate` | Validate against the safe declarative schema |
+| POST | `/report-templates/{id}/create-version` | New immutable version (422 if unsafe) |
+| POST | `/report-templates/{id}/activate` | Activate after validation (422 if unsafe) |
+| POST | `/report-templates/{id}/retire` | Retire (clears default) |
+| POST | `/report-templates/{id}/set-default` | Exclusive default for type+language |
+| GET | `/report-templates/{id}/export` | Export declarative JSON configuration |
+
+Template validation (§12) rejects executable/unsafe configuration — Jinja,
+Python, shell, network calls, absolute paths, macros, embedded objects, SVG —
+returning 422 with sanitized reasons. At most one default template exists per
+(report_type, language), enforced by a database constraint.
+
+See [REPORTS.md](REPORTS.md) for generation identity, revisions, atomic
+finalization, validation, approval workflow, and safe downloads, and
+[DOCUMENT_TEMPLATES.md](DOCUMENT_TEMPLATES.md) for the template schema and
+versioning.

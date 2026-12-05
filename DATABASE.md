@@ -183,3 +183,44 @@ Idempotency identities:
 - `research_claim_evidence_links` (claim, evidence, kind) — no duplicate links.
 
 Applied migration: `e9572f27386b_milestone5_research_evidence_synthesis_`.
+
+## Milestone 6 entities (Report Templates & DOCX Generation)
+
+New tables (UUID PKs, UTC timestamps, FKs, unique/partial indexes, JSONB only
+where justified). Migrations `f7a3c91d2b44`, `c8d4e2f6a910`, `d9e5f3a7b021`.
+
+- `report_template_versions` — immutable version snapshot per template version.
+  Unique (template_id, version). Stores name, sections, formatting,
+  approval_workflow, description, change_summary, `template_state`.
+- `report_document_revisions` — immutable generated-document revision. Unique
+  (report_id, revision) and unique `generation_identity`. Preserves research
+  revision, template version, `renderer_version`, input snapshot fingerprint,
+  output SHA-256, relative storage path, file name, MIME type, file size,
+  page-count estimate, validation result, and provider metadata (no credentials).
+
+Additive columns:
+
+- `reports`: `template_version_id`, `template_version`,
+  `classification_marking`, `handling_instructions`, `publication_state`,
+  `generation_identity` (unique partial index), `human_document_id`.
+- `generation_attempts`: `renderer_version`, `error_code`,
+  `document_revision_id`.
+- `report_templates`: `template_state` (`draft`/`active`/`retired`/`invalid`).
+
+Default-template uniqueness (§11): partial unique index
+`uq_template_default_per_type_lang` on `(report_type, language) WHERE
+is_default = true` — at most one default per type+language, database-enforced.
+
+Migration `d9e5f3a7b021` soft-retires superseded first-generation default slugs
+(`is_default=false`, `template_state='retired'`) so the canonical Milestone 6
+registry is authoritative. No rows are deleted.
+
+Idempotency identities:
+- `report_document_revisions.generation_identity` (unique) — one immutable
+  revision per generation identity; refresh creates a new revision.
+- `reports.generation_identity` (unique partial) — reuse/refresh semantics.
+- `outbox_events.idempotency_key` (unique partial) — attempt-aware, so a failed
+  generation can be retried without colliding with the original event.
+
+Migration validation: empty-database upgrade to head, upgrade from the live M5
+database, and downgrade of the M6 revisions all verified against PostgreSQL 16.

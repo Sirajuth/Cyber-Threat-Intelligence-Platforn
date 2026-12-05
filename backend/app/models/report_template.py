@@ -32,6 +32,11 @@ class ReportTemplate(UUIDMixin, TimestampMixin, Base):
         String(50), default="review_required", nullable=False
     )
 
+    # Lifecycle status (§11): draft / active / retired / invalid.
+    template_state: Mapped[str] = mapped_column(
+        String(30), default="active", nullable=False
+    )
+
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     __table_args__ = (

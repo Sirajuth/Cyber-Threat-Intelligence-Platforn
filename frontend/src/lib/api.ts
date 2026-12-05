@@ -675,3 +675,168 @@ export const api5 = {
       { method: "POST", headers: { "X-Admin-Token": adminToken } },
     ),
 };
+
+// ---------------------------------------------------------------------------
+// Milestone 6 — Report templates and DOCX generation (§23 reports)
+// ---------------------------------------------------------------------------
+
+export interface Report {
+  id: string;
+  research_task_id: string | null;
+  template_id: string;
+  report_type: string;
+  title: string;
+  language: string;
+  status: string;
+  document_revision: number;
+  approval_status: string;
+  reviewed_by: string | null;
+  reviewed_at: string | null;
+  review_notes: string | null;
+  file_path: string | null;
+  publication_date: string | null;
+  created_at: string;
+  updated_at: string;
+  template_version: number;
+  template_version_id: string | null;
+  generation_identity: string | null;
+  human_document_id: string | null;
+  classification_marking: string | null;
+  handling_instructions: string | null;
+  publication_state: string;
+  file_size: number | null;
+  file_hash: string | null;
+}
+
+export interface ReportTemplate {
+  id: string;
+  name: string;
+  report_type: string;
+  language: string;
+  version: number;
+  sections: { type: string; title_key?: string; title?: string }[];
+  formatting: Record<string, unknown> | null;
+  is_default: boolean;
+  is_active: boolean;
+  approval_workflow: string;
+  description: string | null;
+  created_at: string;
+  updated_at: string;
+  template_state: string;
+}
+
+export interface ReportTemplateVersion {
+  id: string;
+  template_id: string;
+  version: number;
+  name: string;
+  sections: { type: string; title_key?: string; title?: string }[];
+  formatting: Record<string, unknown> | null;
+  approval_workflow: string;
+  description: string | null;
+  change_summary: string | null;
+  template_state: string;
+  created_at: string;
+}
+
+export interface ReportDocumentRevision {
+  id: string;
+  report_id: string;
+  revision: number;
+  generation_identity: string;
+  research_revision_id: string | null;
+  template_version: number;
+  renderer_version: string;
+  document_revision: number;
+  input_snapshot_fingerprint: string;
+  output_checksum: string | null;
+  file_name: string | null;
+  mime_type: string | null;
+  file_size: number | null;
+  page_count_estimate: number | null;
+  status: string;
+  validation: string;
+  provider_metadata: Record<string, unknown> | null;
+  generated_at: string | null;
+  created_at: string;
+}
+
+export interface ReportPreview {
+  id: string;
+  human_document_id: string | null;
+  title: string;
+  report_type: string;
+  language: string;
+  status: string;
+  approval_status: string;
+  publication_state: string;
+  document_revision: number;
+  classification_marking: string | null;
+  file_name: string | null;
+  file_size: number | null;
+  page_count_estimate: number | null;
+  output_checksum: string | null;
+  renderer_version: string | null;
+  created_at: string;
+}
+
+export const api6 = {
+  // Report generation (§10)
+  generateReport: (data: {
+    template_id: string;
+    report_type: string;
+    title: string;
+    language?: string;
+    research_task_id?: string | null;
+    refresh?: boolean;
+    classification_marking?: string;
+    handling_instructions?: string;
+  }) => request<Report>("/reports/generate", { method: "POST", body: JSON.stringify(data) }),
+  listReports: (limit = 20, offset = 0) =>
+    request<Paginated<Report>>(`/reports?limit=${limit}&offset=${offset}`),
+  getReport: (id: string) => request<Report>(`/reports/${id}`),
+  getReportPreview: (id: string) => request<ReportPreview>(`/reports/${id}/preview`),
+  listReportRevisions: (id: string) =>
+    request<Paginated<ReportDocumentRevision>>(`/reports/${id}/revisions`),
+  retryReport: (id: string) => request<Report>(`/reports/${id}/retry`, { method: "POST" }),
+  // Download returns raw bytes; called via an anchor href, not this JSON client.
+  downloadUrl: (id: string) => `${V1}/reports/${id}/download`,
+  // Template versions (§9)
+  listTemplateVersions: (templateId: string) =>
+    request<Paginated<ReportTemplateVersion>>(`/report-templates/${templateId}/versions`),
+  // Template listing + lifecycle (§11, §37)
+  listTemplates: (opts: { report_type?: string; language?: string; limit?: number } = {}) => {
+    const params = new URLSearchParams();
+    if (opts.report_type) params.set("report_type", opts.report_type);
+    if (opts.language) params.set("language", opts.language);
+    params.set("limit", String(opts.limit ?? 100));
+    return request<Paginated<ReportTemplate>>(`/report-templates?${params.toString()}`);
+  },
+  validateTemplate: (templateId: string) =>
+    request<{ valid: boolean; errors: string[] }>(
+      `/report-templates/${templateId}/validate`,
+      { method: "POST" },
+    ),
+  createTemplateVersion: (
+    templateId: string,
+    data: {
+      name: string;
+      sections: { type: string; title_key?: string; title?: string }[];
+      formatting?: Record<string, unknown> | null;
+      change_summary?: string;
+      approval_workflow?: string;
+    },
+  ) =>
+    request<ReportTemplate>(`/report-templates/${templateId}/create-version`, {
+      method: "POST",
+      body: JSON.stringify(data),
+    }),
+  activateTemplate: (templateId: string) =>
+    request<ReportTemplate>(`/report-templates/${templateId}/activate`, { method: "POST" }),
+  retireTemplate: (templateId: string) =>
+    request<ReportTemplate>(`/report-templates/${templateId}/retire`, { method: "POST" }),
+  setDefaultTemplate: (templateId: string) =>
+    request<ReportTemplate>(`/report-templates/${templateId}/set-default`, { method: "POST" }),
+  exportTemplate: (templateId: string) =>
+    request<Record<string, unknown>>(`/report-templates/${templateId}/export`),
+};

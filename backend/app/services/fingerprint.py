@@ -157,3 +157,43 @@ def advisory_identity_fingerprint(
         _canonical_component(language),
     ]
     return _sha256("|".join(parts))
+
+
+def report_generation_identity(
+    *,
+    research_task_id: str | None,
+    research_revision_id: str | None,
+    report_type: str,
+    language: str,
+    template_id: str,
+    template_version: int,
+    renderer_version: str,
+    document_revision: int,
+    config_snapshot: dict | None,
+    regeneration_counter: int = 0,
+) -> str:
+    """Deterministic generation identity for a report document revision (§10).
+
+    Distinct from the legacy ``report_generation_fingerprint`` (which lacks the
+    renderer version and research revision). A changed template version, research
+    revision, renderer version, config snapshot, or explicit regeneration counter
+    produces a new identity — and therefore a new document revision.
+    """
+    import json
+
+    config_component = json.dumps(
+        config_snapshot or {}, sort_keys=True, separators=(",", ":"), default=str,
+    )
+    parts = [
+        _canonical_component(research_task_id),
+        _canonical_component(research_revision_id),
+        _canonical_component(report_type),
+        _canonical_component(language),
+        _canonical_component(template_id),
+        str(template_version),
+        _canonical_component(renderer_version),
+        str(document_revision),
+        config_component,
+        str(regeneration_counter),
+    ]
+    return _sha256("|".join(parts))

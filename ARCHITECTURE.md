@@ -37,6 +37,7 @@ preserving clear separation of concerns.
 | `app/services/` | Domain logic: fingerprinting, file storage |
 | `app/security/` | URL validation / SSRF protection |
 | `app/ai/` | Provider-independent AI interface (fail-closed) |
+| `app/services/reports/` | Declarative template schema, renderer, content builder, charts, generator |
 | `app/workers/` | Celery app, task registration, outbox processing |
 | `app/db/` | Engine, session management, declarative base |
 
@@ -101,10 +102,23 @@ from application AI configuration and are never exposed to the app containers.
 
 ## Document generation
 
-`python-docx` is a declared dependency and report templates (with configurable
-sections, approval workflow, and versioning) are modeled in the database.
-Automated DOCX rendering is a deferred milestone; the storage layer already
-supports atomic writes and validation for generated files.
+`app/services/reports/` implements deterministic DOCX generation with
+**python-docx**. Templates are declarative data (never code) validated against a
+closed allowlist schema; each template version is snapshotted immutably. Rendering
+maps a validated, stored `ResearchSynthesis` into typed blocks — cover page, TOC
+field, headers/footers with page-number field codes, tables, native visual
+summaries, evidence-backed citations, references, and classification markings — in
+English or Indonesian. **No AI is invoked during rendering and no facts are
+generated.**
+
+Generation is asynchronous: the API persists a report plus its outbox event
+atomically (202), the beat dispatcher enqueues the Celery worker, and the worker
+renders → validates → computes a SHA-256 checksum → atomically finalizes the file
+via `FileStorage` → records an immutable `ReportDocumentRevision`. Generation
+identity (task, research revision, template version, renderer version, document
+revision, config snapshot, regeneration counter) drives reuse/refresh/retry
+idempotency. Approval and execution states remain separate. See
+[REPORTS.md](REPORTS.md) and [DOCUMENT_TEMPLATES.md](DOCUMENT_TEMPLATES.md).
 
 ## Search
 

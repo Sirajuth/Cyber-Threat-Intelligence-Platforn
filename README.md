@@ -68,6 +68,8 @@ Full environment-specific instructions (Windows 10 + WSL2 + InstaBox Free) are i
 | [INTELLIGENCE_PROCESSING.md](INTELLIGENCE_PROCESSING.md) | Classification, extraction, entities, review |
 | [SECURITY_ADVISORIES.md](SECURITY_ADVISORIES.md) | Advisory + vulnerability identity, KEV/NVD, source priority, conflicts |
 | [RESEARCH.md](RESEARCH.md) | Research revisions, evidence packets, claim ledger, synthesis |
+| [REPORTS.md](REPORTS.md) | DOCX generation, revisions, generation identity, approval, storage |
+| [DOCUMENT_TEMPLATES.md](DOCUMENT_TEMPLATES.md) | Declarative template schema, versioning, defaults, lifecycle |
 | [AI_PROVIDERS.md](AI_PROVIDERS.md) | Runtime-configurable AI gateway, credentials, admin protection |
 | [DATABASE.md](DATABASE.md) | Entities, constraints, dedup strategy, migrations |
 | [API.md](API.md) | Endpoints, request/response shapes, error handling |
@@ -125,6 +127,22 @@ injection defenses, strict structured-output validation with AI-claim
 reconciliation, review/approval workflow, research and AI-settings frontend pages,
 and a new Alembic migration. 250 backend tests total.
 
+**Implemented and tested (Milestone 6 — Professional Report Templates & DOCX
+Generation):** deterministic python-docx rendering from validated research
+syntheses (cover page, TOC field, headers/footers with PAGE/NUMPAGES fields,
+tables, native visual summaries, evidence-backed citations, references,
+classification/handling markings, document metadata) in **English and Indonesian**;
+versioned immutable template snapshots with a declarative, safety-validated schema;
+database-enforced default-template uniqueness; en+id default seeds for all 12
+report types; immutable report document revisions with SHA-256 checksums, MIME
+type, page-count estimate, and renderer version; generation-identity idempotency
+(reuse/refresh/retry semantics); transactional-outbox + Celery asynchronous
+generation with atomic file finalization and pre-completion validation; approval-
+and execution-state separation; template lifecycle APIs (validate, create-version,
+activate, retire, set-default, export); report generate/download/preview/retry/
+revisions APIs; reports and templates frontend workflows; and three Alembic
+migrations. 304 backend tests total.
+
 **Live end-to-end validated:** RSS collection from a real CISA feed created 30
 articles with provenance; re-collection created no duplicates; CISA URL submission
 retrieved and stored an article (HTTP 200).
@@ -139,6 +157,14 @@ vulnerabilities from catalog v2026.12.04; an idempotent repeat created 0 and
 updated 1814. A bounded 2-day NVD window synced 50 records (created 2, updated
 48) with terminal state persisted.
 
+**Live end-to-end validated (Milestone 6):** an Indonesian daily brief and an
+English internal research note were generated asynchronously through the
+transactional outbox and Celery worker, produced valid DOCX files (~38 KB) with
+matching SHA-256 checksums, downloaded via the API, and reopened with python-docx
+showing localized cover/classification/section content and evidence findings.
+An identical repeat request returned the same report (idempotency); an explicit
+`refresh` produced a new immutable document revision.
+
 **Implemented but not fully tested:** similarity candidate detection is
 implemented and unit-tested but not exercised against a large real corpus. NVD
 historical backfill at scale is implemented but not exercised beyond small bounded
@@ -149,8 +175,8 @@ The fail-closed `AIService` interface is preserved; a future AI provider can
 supplement (not replace) the domain, evidence, review, and API models.
 
 **Deferred milestones (deliberately not implemented):** AI provider integration,
-AI classification/extraction, AI-driven research, automated DOCX report
-generation, advanced threat entity correlation, advanced advisory
+AI classification/extraction, AI-driven research,
+advanced threat entity correlation, advanced advisory
 synchronization, provider-specific API connectors, JavaScript-rendered crawling,
 full-site crawling, analytics/visualizations, notifications.
 

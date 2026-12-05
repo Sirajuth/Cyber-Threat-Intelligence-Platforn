@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import DateTime, ForeignKey, Index, Integer, String, Text
+from sqlalchemy import DateTime, ForeignKey, Index, Integer, String, Text, text
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -22,6 +22,11 @@ class Report(UUIDMixin, TimestampMixin, Base):
     template_id: Mapped[UUID] = mapped_column(
         UUID(as_uuid=True), ForeignKey("report_templates.id", ondelete="RESTRICT"), nullable=False
     )
+    # Specific immutable template version this report is bound to (§4, §9).
+    template_version_id: Mapped[UUID | None] = mapped_column(
+        UUID(as_uuid=True), nullable=True
+    )
+    template_version: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
 
     # Report identity
     report_type: Mapped[str] = mapped_column(String(100), nullable=False)
@@ -60,11 +65,25 @@ class Report(UUIDMixin, TimestampMixin, Base):
     # References
     source_references: Mapped[list | None] = mapped_column(JSONB, nullable=True)
 
+    # Milestone 6 — classification/handling markings and publication state (§9).
+    classification_marking: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    handling_instructions: Mapped[str | None] = mapped_column(Text, nullable=True)
+    publication_state: Mapped[str] = mapped_column(
+        String(30), default="unpublished", nullable=False
+    )
+    # Deterministic generation identity (§10); distinct from the legacy
+    # generation_fingerprint retained for backward compatibility.
+    generation_identity: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    human_document_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+
     error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     __table_args__ = (
         Index("ix_report_generation_fingerprint", "generation_fingerprint"),
         Index("ix_report_type_language", "report_type", "language"),
+        Index("ix_report_generation_identity", "generation_identity", unique=True,
+              postgresql_where=text("generation_identity IS NOT NULL")),
+        Index("ix_report_publication_state", "publication_state"),
     )
 
     def __repr__(self) -> str:

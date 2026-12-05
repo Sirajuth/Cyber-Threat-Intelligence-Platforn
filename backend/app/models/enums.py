@@ -394,3 +394,33 @@ class GapStatus(StrEnum):
 
 
 # ---------------------------------------------------------------------------
+
+
+# ---------------------------------------------------------------------------
+# Milestone 6 — Professional Report Templates & DOCX Generation
+# ---------------------------------------------------------------------------
+
+
+class PublicationState(StrEnum):
+    """Document publication state (never auto-published/distributed; §2, §4)."""
+
+    UNPUBLISHED = "unpublished"
+    SCHEDULED = "scheduled"
+    PUBLISHED = "published"
+    WITHDRAWN = "withdrawn"
+
+
+class TemplateState(StrEnum):
+    """Report template lifecycle state (§4 activation/retirement)."""
+
+    DRAFT = "draft"
+    ACTIVE = "active"
+    RETIRED = "retired"
+
+
+class DocumentValidation(StrEnum):
+    """Generated-document validation result (§4 file-integrity validation)."""
+
+    PENDING = "pending"
+    VALID = "valid"
+    INVALID = "invalid"

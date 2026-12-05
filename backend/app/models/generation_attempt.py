@@ -38,6 +38,11 @@ class GenerationAttempt(UUIDMixin, Base):
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
 
+    # Milestone 6 — renderer provenance and sanitized error code (§9, §10).
+    renderer_version: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    error_code: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    document_revision_id: Mapped[UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
+
     __table_args__ = (
         Index("ix_generation_attempt_celery_task", "celery_task_id"),
     )
