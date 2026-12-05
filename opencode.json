@@ -1,0 +1,19 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "provider": {
+    "bozrouter": {
+      "npm": "@ai-sdk/openai-compatible",
+      "name": "BozRouter",
+      "options": {
+        "baseURL": "https://api.bozrouter.com/v1",
+        "apiKey": "sk-boz-1679b0a61dc6265a864be315bf6497d2"
+      },
+      "models": {
+        "gpt-6-luna": {
+          "name": "GPT-6 Luna"
+        }
+      }
+    }
+  },
+  "model": "bozrouter/gpt-6-luna"
+}

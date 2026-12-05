@@ -1,0 +1,16 @@
+{
+  "resultsPerPage": 2, "startIndex": 0, "totalResults": 2,
+  "vulnerabilities": [
+    {"cve": {"id":"CVE-2024-1234","published":"2024-01-01T00:00:00.000","lastModified":"2024-02-01T00:00:00.000",
+      "status":"Analyzed",
+      "descriptions":[{"lang":"en","value":"Buffer overflow in Acme Widget"},{"lang":"fr","value":"french desc"}],
+      "metrics":{"cvssMetricV31":[{"source":"nvd","cvssData":{"baseScore":9.8,"baseSeverity":"CRITICAL","vectorString":"CVSS:3.1/AV:N/AC:L/PR:N/UI:N"}}],
+                 "cvssMetricV2":[{"source":"cna","cvssData":{"baseScore":7.5,"baseSeverity":"HIGH","vectorString":"AV:N/AC:L/Au:N/C:C/I:C/A:C"}}]},
+      "weaknesses":[{"source":"nvd","description":[{"value":"CWE-787"}]}],
+      "configurations":[{"nodes":[{"operator":"OR","cpeMatch":[{"vulnerable":true,"criteria":"cpe:2.3:a:acme:widget:*:*:*:*:*:*:*:*"}]}]}]}},
+    {"cve": {"id":"CVE-2024-5678","published":"2024-03-01T00:00:00.000","lastModified":"2024-03-02T00:00:00.000",
+      "descriptions":[{"lang":"en","value":"SQLi in Beta Server"}],
+      "metrics":{}}
+    }
+  ]
+}

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+<title>Atom Advisories</title><id>urn:atom-feed</id><updated>2025-12-03T00:00:00Z</updated>
+<entry><title>APT campaign analysis</title><id>urn:entry-1</id><link href="https://example.org/apt-1"/><updated>2025-12-03T01:00:00Z</updated><published>2025-12-03T00:30:00Z</published><author><name>Analyst B</name></author><summary>APT campaign targeting energy sector.</summary></entry>
+</feed>
