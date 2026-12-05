@@ -50,11 +50,16 @@ cp backend/.env.example backend/.env   # if not already present
 docker compose up -d --build
 ```
 
-- Frontend: http://localhost:3000
-- Backend API: http://localhost:8000
-- API docs (Swagger): http://localhost:8000/docs
+- Frontend (browser): http://localhost:3000
+- API: reached same-origin through the frontend proxy at `/api/backend/*`.
+  (For interactive Swagger/ReDoc, reach the backend on the Docker/internal
+  network or an SSH tunnel — the proxy is intended for the app's JSON API, not
+  the docs UI assets, which the backend serves from its own origin root.)
 
-Migrations run automatically when the backend/worker containers start.
+The browser only ever talks to the frontend origin. The proxy forwards API calls
+to the backend over the internal Docker network (`http://backend:8000`), so the
+backend, PostgreSQL, and Redis stay private. Migrations run automatically when
+the backend/worker containers start.
 
 Full environment-specific instructions (Windows 10 + WSL2 + InstaBox Free) are in
 [DEVELOPMENT.md](DEVELOPMENT.md).

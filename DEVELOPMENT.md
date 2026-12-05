@@ -96,14 +96,18 @@ npm run build      # production build (also verified in CI-style checks)
 
 ## Accessing the application from Windows
 
-Expose the frontend and backend through InstaBox's supported **public-port**
-feature, mapping:
+Expose the **frontend only** through InstaBox's supported **public-port**
+feature:
 
-- Frontend → port `3000`
-- Backend (optional) → port `8000`
+- Frontend → port `3000` (this is the only port you need to publish)
 
-Then open the published URL in your Windows browser. PostgreSQL (5432) and Redis
-(6379) are internal to the Docker network and are intentionally **not** published.
+Then open the published frontend URL in your Windows browser. All API calls go
+through the same-origin Next.js proxy route (`/api/backend/*`), which forwards
+them to the backend over the internal Docker network (`http://backend:8000`). The
+backend (8000), PostgreSQL (5432), and Redis (6379) stay internal to the Docker
+network and are intentionally **not** published. You do **not** need to expose
+the backend publicly, and no `NEXT_PUBLIC_API_URL` or backend token is required
+by the browser.
 
 ## Recovering after an automatic pause
 

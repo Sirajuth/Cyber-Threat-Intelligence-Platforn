@@ -2,15 +2,10 @@
 const nextConfig = {
   reactStrictMode: true,
   output: "standalone",
-  async rewrites() {
-    const api = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
-    return [
-      {
-        source: "/api/backend/:path*",
-        destination: `${api}/api/v1/:path*`,
-      },
-    ];
-  },
+  // No rewrites: backend access goes through the same-origin server-side proxy
+  // route at src/app/api/backend/[...path]/route.ts, which forwards requests to
+  // the FastAPI backend over the internal Docker network (http://backend:8000).
+  // The backend stays private and NEXT_PUBLIC_API_URL is not required.
 };
 
 module.exports = nextConfig;

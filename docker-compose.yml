@@ -84,8 +84,9 @@ services:
     command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1"]
     volumes:
       - ./data/storage:/data/cti-platform/data/storage
-    ports:
-      - "8000:8000"
+    # Backend is intentionally NOT published. The browser reaches it only through
+    # the frontend same-origin proxy (/api/backend/* -> http://backend:8000), so
+    # the backend stays private to the Docker network.
     networks:
       - internal
     depends_on:
@@ -195,7 +196,10 @@ services:
     restart: unless-stopped
     environment:
       NODE_ENV: production
-      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8000}
+      # Server-only: the frontend proxy route forwards API calls to the backend
+      # over the internal Docker network. The backend is never exposed publicly
+      # and no public backend URL / token is needed by the browser.
+      BACKEND_INTERNAL_URL: http://backend:8000
       PORT: 3000
       # Next.js standalone binds to $HOSTNAME; force all interfaces so the
       # healthcheck (localhost) and external port mapping both work.

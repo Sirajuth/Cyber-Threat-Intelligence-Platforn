@@ -1,6 +1,13 @@
 // Typed API client for the CTI backend (Milestone 2: Automated Source Collection).
+//
+// The browser talks ONLY to this Next.js origin. All backend calls go through the
+// same-origin proxy route at /api/backend/*, which the server forwards to the
+// FastAPI backend over the internal Docker network (http://backend:8000). The
+// backend is never exposed publicly and NEXT_PUBLIC_API_URL is no longer used or
+// required. Paths below are relative (same-origin), so no public backend URL or
+// credential is embedded in the client bundle.
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+const API_BASE = "/api/backend";
 const V1 = `${API_BASE}/api/v1`;
 
 export interface Paginated<T> {
