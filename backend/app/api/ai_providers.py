@@ -154,6 +154,24 @@ class EnvironmentReferenceRequest(BaseModel):
         return v
 
 
+@router.post("/validate-admin")
+async def validate_admin_token(
+    x_admin_token: str | None = Header(default=None),
+) -> dict:
+    """Validate an administrator token (used by the Unlock dialog).
+
+    Returns 200 when the token matches the server-side ``ADMIN_API_TOKEN``,
+    401 when it does not, and 503 when no admin token is configured (fail
+    closed). The token is never logged or returned.
+    """
+    expected = get_settings().admin_api_token
+    if not expected:
+        raise HTTPException(status_code=503, detail=_MSG_ADMIN_DISABLED)
+    if not x_admin_token or not hmac.compare_digest(x_admin_token, expected):
+        raise HTTPException(status_code=401, detail=_MSG_ADMIN_INVALID)
+    return {"valid": True}
+
+
 @router.get("")
 async def list_provider_profiles(db: AsyncSession = Depends(get_db)) -> list[dict]:
     """List provider profiles. Read-only; no admin token required."""

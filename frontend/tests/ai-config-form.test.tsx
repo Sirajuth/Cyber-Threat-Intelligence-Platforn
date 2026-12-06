@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, within, act } from "@testing-library/react";
 import { AIConfigClient } from "@/app/ai-config/ai-config-client";
 import { AdminAccessProvider } from "@/components/AdminAccessProvider";
 import { ToastProvider } from "@/components/Toast";
@@ -31,13 +31,26 @@ async function renderPage() {
 }
 
 async function unlock() {
+  // The Unlock flow validates the token against the backend. Mock that
+  // validate-admin endpoint so the dialog can mark the session Unlocked.
+  vi.spyOn(global, "fetch").mockImplementation(async (input: any, init?: any) => {
+    const url = typeof input === "string" ? input : String(input?.url ?? "");
+    const isValidate = url.includes("/ai/providers/validate-admin");
+    if (isValidate) {
+      const token = init?.headers?.["X-Admin-Token"] ?? "";
+      return { ok: token === "admin-token" } as Response;
+    }
+    return { ok: true, json: async () => [] } as unknown as Response;
+  });
   // The top-bar "Unlock" button opens the dialog; the dialog also has an
   // "Unlock" submit. Scope to the dialog for the final click.
   fireEvent.click(screen.getByRole("button", { name: "Unlock" }));
   const dialog = await screen.findByRole("dialog");
   const input = within(dialog).getByLabelText("Administrator token");
   fireEvent.change(input, { target: { value: "admin-token" } });
-  fireEvent.click(within(dialog).getByRole("button", { name: "Unlock" }));
+  await act(async () => {
+    fireEvent.click(within(dialog).getByRole("button", { name: "Unlock" }));
+  });
   await waitFor(() => expect(screen.getByTestId("admin-status")).toHaveTextContent("Unlocked"));
 }
 

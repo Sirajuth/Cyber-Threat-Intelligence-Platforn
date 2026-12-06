@@ -58,7 +58,6 @@ type ConfirmAction =
 export function AIConfigClient() {
   const toast = useToast();
   const admin = useAdminAccess();
-  const token = admin.token ?? "";
 
   const [profiles, setProfiles] = useState<AIProviderProfile[]>([]);
   const [loading, setLoading] = useState(true);
@@ -71,6 +70,7 @@ export function AIConfigClient() {
   const [showAdminDialog, setShowAdminDialog] = useState(false);
   const [adminInput, setAdminInput] = useState("");
   const [adminError, setAdminError] = useState<string | null>(null);
+  const [unlocking, setUnlocking] = useState(false);
   const [confirmAction, setConfirmAction] = useState<ConfirmAction>(null);
 
   // Clear the admin token if the operator navigates away from this page.
@@ -79,31 +79,28 @@ export function AIConfigClient() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const load = useCallback(
-    async (adminToken?: string) => {
-      setLoading(true);
-      try {
-        const rows = await api5.listProviders(adminToken);
-        setProfiles(rows);
-      } catch (e) {
-        const status = /API 401/.test(e instanceof Error ? e.message : "");
-        if (status) {
-          admin.clear();
-          setAdminError("Administrator access expired. Unlock again to make changes.");
-        }
-        toast.error(mapBackendError(e));
-      } finally {
-        setLoading(false);
+  // Reads the provider list. The token (if any) is read live from the admin
+  // context so this never acts on a stale render-scope value.
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const current = admin.getToken();
+      const rows = await api5.listProviders(current ?? undefined);
+      setProfiles(rows);
+    } catch (e) {
+      // Only a confirmed administrative 401 relocks the session.
+      if (/API 401/.test(e instanceof Error ? e.message : "")) {
+        admin.invalidate();
       }
-    },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [],
-  );
+      toast.error(mapBackendError(e));
+    } finally {
+      setLoading(false);
+    }
+  }, [admin, toast]);
 
   useEffect(() => {
     load();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [load]);
 
   // --- Administrator Access dialog -----------------------------------------
 
@@ -113,17 +110,26 @@ export function AIConfigClient() {
     setShowAdminDialog(true);
   }
 
-  function unlock() {
-    if (!adminInput.trim()) {
+  async function unlock() {
+    const candidate = adminInput.trim();
+    if (!candidate) {
       setAdminError("Enter the administrator token to unlock.");
       return;
     }
-    admin.setToken(adminInput.trim());
+    setUnlocking(true);
+    setAdminError(null);
+    const ok = await admin.unlock(candidate);
+    setUnlocking(false);
+    if (!ok) {
+      // Invalid token: keep the dialog open; safe message only.
+      setAdminError("Invalid administrator token.");
+      return;
+    }
     setAdminInput("");
     setAdminError(null);
     setShowAdminDialog(false);
     toast.success("Administrator access unlocked for this session.");
-    load(adminInput.trim());
+    await load();
   }
 
   function lock() {
@@ -133,21 +139,23 @@ export function AIConfigClient() {
 
   // Handle 401 by locking + prompting re-unlock (never showing the raw body).
   async function withAdmin<T>(fn: (t: string) => Promise<T>): Promise<T | null> {
-    if (!token) {
+    const t = admin.getToken();
+    if (!t) {
       openAdminDialog();
       return null;
     }
     try {
-      return await fn(token);
+      return await fn(t);
     } catch (e) {
       const msg = e instanceof Error ? e.message : "";
       if (/API 401/.test(msg)) {
-        admin.clear();
-        setAdminError("Administrator access expired. Unlock again to continue.");
+        // Only a confirmed administrative 401 relocks.
+        admin.invalidate();
         openAdminDialog();
         toast.error("Administrator access denied.");
         return null;
       }
+      // Network / validation / unrelated failures never relock.
       toast.error(mapBackendError(e));
       return null;
     }
@@ -271,7 +279,7 @@ export function AIConfigClient() {
       setShowApiKey(false);
       setShowForm(false);
       setEditing(null);
-      await load(admin.token ?? undefined);
+      await load();
     } finally {
       setBusy(null);
     }
@@ -285,7 +293,7 @@ export function AIConfigClient() {
     if (res) toast.success("Provider activated.");
     setBusy(null);
     setConfirmAction(null);
-    await load(admin.token ?? undefined);
+    await load();
   }
 
   async function doDisable(id: string) {
@@ -294,7 +302,7 @@ export function AIConfigClient() {
     if (res) toast.success("Provider disabled.");
     setBusy(null);
     setConfirmAction(null);
-    await load(admin.token ?? undefined);
+    await load();
   }
 
   async function doRotate(id: string, apiKey: string) {
@@ -303,7 +311,7 @@ export function AIConfigClient() {
     if (res) toast.success("API key replaced.");
     setBusy(null);
     setConfirmAction(null);
-    await load(admin.token ?? undefined);
+    await load();
   }
 
   async function doRemove(id: string) {
@@ -312,7 +320,7 @@ export function AIConfigClient() {
     if (res) toast.success("API key removed.");
     setBusy(null);
     setConfirmAction(null);
-    await load(admin.token ?? undefined);
+    await load();
   }
 
   async function doTest(id: string) {
@@ -323,7 +331,7 @@ export function AIConfigClient() {
       else toast.error(res.reason || "Connection test failed.");
     }
     setBusy(null);
-    await load(admin.token ?? undefined);
+    await load();
   }
 
   return (
@@ -660,9 +668,10 @@ export function AIConfigClient() {
               </button>
               <button
                 onClick={unlock}
-                className="rounded bg-surface-900 px-3 py-1.5 text-sm text-white hover:bg-surface-800"
+                disabled={unlocking}
+                className="rounded bg-surface-900 px-3 py-1.5 text-sm text-white hover:bg-surface-800 disabled:opacity-50"
               >
-                Unlock
+                {unlocking ? "Validating..." : "Unlock"}
               </button>
             </div>
           </div>
