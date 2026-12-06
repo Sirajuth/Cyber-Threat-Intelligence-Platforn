@@ -626,8 +626,13 @@ export interface AIProviderProfile {
   adapter_type: string;
   base_url: string | null;
   model_identifier: string | null;
+  credential_source: "encrypted_database" | "environment_reference";
+  // Advanced mode only; null for the default encrypted-database mode.
   credential_reference: string | null;
   secret_configured: boolean;
+  // Non-sensitive masked suffix (e.g. "****abcd") for encrypted credentials.
+  credential_masked_suffix: string | null;
+  credential_rotated_at: string | null;
   enabled: boolean;
   active_for_new_runs: boolean;
   request_timeout_seconds: number;
@@ -677,10 +682,49 @@ export const api5 = {
       headers: { "X-Admin-Token": adminToken },
     }),
   testProvider: (id: string, adminToken: string) =>
-    request<{ status: string; secret_configured: boolean; model_identifier: string | null }>(
-      `/ai/providers/${id}/test`,
-      { method: "POST", headers: { "X-Admin-Token": adminToken } },
-    ),
+    request<{
+      status: string;
+      reason?: string;
+      secret_configured: boolean;
+      model_identifier: string | null;
+    }>(`/ai/providers/${id}/test`, {
+      method: "POST",
+      headers: { "X-Admin-Token": adminToken },
+    }),
+  getProvider: (id: string, adminToken?: string) =>
+    request<AIProviderProfile>(`/ai/providers/${id}`, {
+      headers: adminToken ? { "X-Admin-Token": adminToken } : undefined,
+    }),
+  updateProvider: (id: string, data: Record<string, unknown>, adminToken: string) =>
+    request<AIProviderProfile>(`/ai/providers/${id}`, {
+      method: "PATCH",
+      headers: { "X-Admin-Token": adminToken },
+      body: JSON.stringify(data),
+    }),
+  // Replace/rotate the provider API key (sent only over the request body / HTTPS).
+  rotateApiKey: (id: string, apiKey: string, adminToken: string) =>
+    request<AIProviderProfile>(`/ai/providers/${id}/api-key`, {
+      method: "PUT",
+      headers: { "X-Admin-Token": adminToken },
+      body: JSON.stringify({ api_key: apiKey }),
+    }),
+  // Remove the provider API key.
+  removeApiKey: (id: string, adminToken: string) =>
+    request<AIProviderProfile>(`/ai/providers/${id}/api-key`, {
+      method: "DELETE",
+      headers: { "X-Admin-Token": adminToken },
+    }),
+  // Advanced mode: set/clear an environment credential reference.
+  setEnvironmentReference: (
+    id: string,
+    credentialReference: string | null,
+    adminToken: string,
+  ) =>
+    request<AIProviderProfile>(`/ai/providers/${id}/environment-reference`, {
+      method: "PUT",
+      headers: { "X-Admin-Token": adminToken },
+      body: JSON.stringify({ credential_reference: credentialReference }),
+    }),
 };
 
 // ---------------------------------------------------------------------------

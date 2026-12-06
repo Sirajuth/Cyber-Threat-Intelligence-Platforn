@@ -50,6 +50,16 @@ class Settings(BaseSettings):
     # never logged. Empty means provider mutation fails closed.
     admin_api_token: str = ""
 
+    # Master encryption key for provider API keys stored in the database
+    # (AI Provider Configuration). A URL-safe 32-byte key generated with:
+    #   python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+    # Server-side only: never exposed to the frontend, never placed in a
+    # NEXT_PUBLIC_* variable, never committed. Losing this key makes encrypted
+    # provider credentials unrecoverable. Empty => secret operations fail closed.
+    ai_credential_encryption_key: str = ""
+    # Version of the master key currently in use (for future key rotation).
+    ai_credential_encryption_key_version: int = 1
+
     # NVD synchronization (Milestone 4). API key is optional and server-side only;
     # it is never exposed to the frontend (§15).
     nvd_api_key: str = ""

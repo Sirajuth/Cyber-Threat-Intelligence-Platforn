@@ -31,10 +31,12 @@ function backendBaseUrl(): string {
   return process.env.BACKEND_INTERNAL_URL || "http://backend:8000";
 }
 
-// Only forward a safe allowlist of request headers. Deliberately excludes
-// Authorization/Cookie and any host-specific headers, so no token is embedded
-// or exposed by the proxy.
-const FORWARD_HEADERS = new Set(["content-type", "accept"]);
+// Forward a safe allowlist of request headers. Includes the operator's
+// X-Admin-Token (entered in the browser, held in memory, sent over HTTPS) so
+// protected provider mutations reach the backend. Deliberately excludes
+// Authorization/Cookie and host-specific headers, so no server-side credential
+// (master encryption key, InstaBox token) is embedded or exposed by the proxy.
+const FORWARD_HEADERS = new Set(["content-type", "accept", "x-admin-token"]);
 
 function buildTargetUrl(req: Request): string | null {
   const incoming = new URL(req.url);

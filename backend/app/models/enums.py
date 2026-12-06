@@ -326,6 +326,18 @@ class AdapterType(StrEnum):
     OPENAI_COMPATIBLE = "openai_compatible"
 
 
+class CredentialSource(StrEnum):
+    """Where a provider credential is stored (AI Provider Configuration).
+
+    ENCRYPTED_DATABASE is the default and easiest workflow: the API key is
+    entered through the UI and stored encrypted at rest. ENVIRONMENT_REFERENCE
+    is the optional advanced mode, resolving a server-side env var at runtime.
+    """
+
+    ENCRYPTED_DATABASE = "encrypted_database"
+    ENVIRONMENT_REFERENCE = "environment_reference"
+
+
 class ResearchExecutionMode(StrEnum):
     """How a research revision produced its synthesis."""
 

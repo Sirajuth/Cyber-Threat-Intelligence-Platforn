@@ -109,15 +109,28 @@ class ProviderRuntimeConfig:
 def resolve_runtime_config(profile) -> ProviderRuntimeConfig:
     """Resolve a provider profile row into a runtime config (§1, §2).
 
-    Resolves the credential server-side. The secret is held in a ``repr=False``
-    field so it is never logged or serialized.
+    Resolves the credential server-side immediately before a provider request.
+    Supports both credential sources:
+
+    * ``ENCRYPTED_DATABASE`` (default): decrypts the stored ciphertext using the
+      server-side master key (AI_CREDENTIAL_ENCRYPTION_KEY). Fails closed if the
+      key is missing.
+    * ``ENVIRONMENT_REFERENCE``: resolves the named server-side env var.
+
+    The resolved plaintext is held only in a ``repr=False`` field so it is never
+    logged or serialized; the caller clears it after the provider call.
     """
     adapter = AdapterType(profile.adapter_type)
     if adapter == AdapterType.DISABLED:
         raise ProviderDisabledError("AI provider adapter is DISABLED")
 
     base_url = validate_base_url(profile.base_url)
-    credential = resolve_credential(profile.credential_reference)
+
+    # Resolve the credential server-side for either credential source.
+    from app.ai.credentials import resolve_api_key
+
+    credential = resolve_api_key(profile)
+
     safe_params = {
         k: v for k, v in (profile.safe_parameters or {}).items()
         if k in ALLOWED_SAFE_PARAMETERS
@@ -131,6 +144,6 @@ def resolve_runtime_config(profile) -> ProviderRuntimeConfig:
         maximum_output_tokens=profile.maximum_output_tokens,
         default_temperature=profile.default_temperature,
         safe_parameters=safe_params,
-        credential_reference=profile.credential_reference,
+        credential_reference=getattr(profile, "credential_reference", None),
         _resolved_credential=credential,
     )

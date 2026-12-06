@@ -5,6 +5,79 @@ and approved parameters are **runtime-editable** via PostgreSQL-backed profiles 
 the Settings UI/API — no container rebuild or source edit required. AI remains
 optional: the platform is fully functional with no provider configured.
 
+## Provider API keys — encrypted at rest (default workflow)
+
+Operators configure providers completely through the UI, including the provider
+API key. The key is sent only over HTTPS to the backend and **encrypted at rest**
+before it touches PostgreSQL.
+
+### Master encryption key
+
+One server-side master key lives in the environment:
+
+```
+AI_CREDENTIAL_ENCRYPTION_KEY
+```
+
+Generate a **URL-safe 32-byte key** with exactly this command:
+
+```
+python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+```
+
+Rules:
+
+- Server-side only. **Never** commit it, log it, or place it in a `NEXT_PUBLIC_*`
+  variable.
+- Losing this key makes every encrypted provider credential **unrecoverable**.
+  Back it up securely (secrets manager / offline vault) alongside database backups.
+- `AI_CREDENTIAL_ENCRYPTION_KEY_VERSION` records which master key encrypted a
+  value, enabling future master-key rotation without re-encrypting every row.
+
+### Encryption
+
+Encryption uses the established `cryptography` library's **Fernet**
+(AES-128-CBC for confidentiality + HMAC-SHA256 for integrity — authenticated
+encryption). No custom cryptography. Fernet detects tampering: any modification
+of a stored ciphertext causes decryption to fail
+(`CredentialTamperedError`).
+
+Only these are stored per profile:
+
+| Field | Purpose |
+|---|---|
+| `credential_ciphertext` | Opaque Fernet token (never the plaintext key) |
+| `encryption_key_version` | Master-key version used |
+| `credential_configured` | `secret_configured` status |
+| `credential_masked_suffix` | Optional non-sensitive suffix (e.g. `****abcd`) |
+| `credential_rotated_at` | Last rotation timestamp |
+
+### What is never stored or exposed
+
+Plaintext API keys never appear in PostgreSQL, logs, audit payloads, outbox
+events, Celery arguments, exception messages, or any read API. Provider
+responses expose only `secret_configured`, the masked suffix (where safe), and
+`credential_rotated_at` — never the key and never the ciphertext. Workers load the
+profile by ID and decrypt the credential server-side only immediately before a
+provider request, then clear the decrypted value.
+
+### Fail-closed
+
+If `AI_CREDENTIAL_ENCRYPTION_KEY` is missing, secret creation, rotation,
+decryption, connection testing, and AI execution all **fail closed** (HTTP 503)
+with a safe operator message. There is no plaintext fallback.
+
+### Credential source (§14)
+
+`credential_source` selects how a credential is stored:
+
+| Value | Meaning |
+|---|---|
+| `ENCRYPTED_DATABASE` | **Default.** API key entered via UI, encrypted at rest. |
+| `ENVIRONMENT_REFERENCE` | Advanced. Resolves a server-side env var at runtime. |
+
+Both modes are supported; the encrypted-UI workflow is the default and easiest.
+
 ## Provider profiles (§1)
 
 `ai_provider_profiles` stores non-secret configuration:
@@ -15,7 +88,8 @@ optional: the platform is fully functional with no provider configured.
 | adapter_type | `DISABLED` or `OPENAI_COMPATIBLE` |
 | base_url | Provider API base (SSRF-validated) |
 | model_identifier | Model name |
-| credential_reference | Env secret name (e.g. `AI_SECRET_PRIMARY`) |
+| credential_reference | Env secret name (advanced `ENVIRONMENT_REFERENCE` mode only) |
+| credential_source | `ENCRYPTED_DATABASE` (default) or `ENVIRONMENT_REFERENCE` |
 | enabled / active_for_new_runs | Toggle; only one active for new runs |
 | request_timeout_seconds / maximum_output_tokens / default_temperature | Limits |
 | safe_parameters | Explicit allowlist only |
@@ -31,7 +105,7 @@ Bazrouter, apimurah.com, or another provider may use `OPENAI_COMPATIBLE` when it
 documented API is compatible. No provider-specific URL, model, header, or
 assumption is hardcoded.
 
-## Environment-backed credential references (§2)
+## Environment-backed credential references (§2) — optional advanced mode
 
 Credentials are **not** stored in PostgreSQL. A profile stores only a validated
 `credential_reference` (format `^[A-Z][A-Z0-9_]{2,127}$`, e.g.
